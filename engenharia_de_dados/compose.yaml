@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: taxi
+      POSTGRES_USER: taxi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-taxi_local}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/01_schemas.sql:/docker-entrypoint-initdb.d/01_schemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  airflow:
+    build: .
+    command: standalone
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/projeto/dags
+      PYTHONPATH: /opt/projeto/src
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: taxi
+      PGUSER: taxi
+      PGPASSWORD: ${POSTGRES_PASSWORD:-taxi_local}
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT:-8080}:8080"
+    working_dir: /opt/projeto
+    volumes:
+      - airflow_data:/opt/airflow
+      - ./dags:/opt/projeto/dags:ro
+      - ./src:/opt/projeto/src:ro
+      - ./sql:/opt/projeto/sql:ro
+      - ./tests:/opt/projeto/tests:ro
+      - ./data:/opt/projeto/data
+
+volumes:
+  postgres_data:
+  airflow_data:
