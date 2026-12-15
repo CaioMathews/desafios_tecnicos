@@ -102,6 +102,16 @@ docker compose exec -T postgres psql -U taxi -d taxi -c "SELECT * FROM gold.vw_d
 
 No pgAdmin, abra o **Query Tool** do banco `taxi` e execute o conteúdo de [sql/04_corridas_por_tipo_pagamento.sql](sql/04_corridas_por_tipo_pagamento.sql). A consulta conta todas as corridas da Silver. Os códigos ausentes na tabela de pagamentos aparecem como `Sem referência`.
 
+## Como testar as regras da Silver
+
+Execute a partir de `engenharia_de_dados`:
+
+```powershell
+docker compose run --rm -T --no-deps --entrypoint python airflow tests/validar_silver.py
+```
+
+O [script de testes](tests/validar_silver.py) usa `assert` e corridas de exemplo para conferir a deduplicação, os horários, a distância, o valor da corrida, o limite de seis horas e as colunas calculadas. Os testes rodam em memória e dispensam os Parquets e o PostgreSQL.
+
 ## Como parar o ambiente
 
 ```powershell
