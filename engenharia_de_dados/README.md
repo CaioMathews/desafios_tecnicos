@@ -39,7 +39,9 @@ A DAG baixa os dados de Yellow Taxi de janeiro de 2025 e salva o arquivo origina
 | Caminho | Finalidade |
 | --- | --- |
 | `dags/` | DAGs do Airflow. |
-| `src/` | Código Python de extração, tratamento e carga. |
+| `notebooks/` | Notebooks de execução e conferência das etapas do pipeline. |
+| `src/bronze/` | Download dos dados brutos. |
+| `src/silver/` | Tratamento e validação dos dados da Silver. |
 | `sql/` | Scripts de inicialização do banco e consultas analíticas. No primeiro uso do volume, o PostgreSQL cria os schemas `silver` e `gold` e carrega `silver.ref_payment_type`. |
 | `tests/` | Testes das regras do pipeline. |
 | `data/bronze/` | Arquivo Parquet original. |
@@ -54,6 +56,19 @@ Get-Content -Raw sql/02_ref_payment_type.sql | docker compose exec -T postgres p
 ```
 
 O script pode ser reaplicado. Cada tipo de pagamento é identificado pelo código `payment_type`.
+
+## Como gerar a camada Silver
+
+Com o Parquet da Bronze disponível, execute o notebook do passo 5 com o kernel Python do contêiner. Rode os comandos a partir de `engenharia_de_dados`.
+
+```powershell
+docker compose up -d --build
+docker compose exec -T airflow jupyter execute --timeout=600 notebooks/05_tratar_silver.ipynb
+```
+
+O [notebook](notebooks/05_tratar_silver.ipynb) permite acompanhar a inspeção da Bronze, a contagem antes e depois da deduplicação, a conferência de cada regra, os testes com casos de borda e a releitura do Parquet final. As tabelas exibidas mostram os resultados da execução. A transformação usa funções em [src/silver/tratar.py](src/silver/tratar.py) e salva `data/silver/yellow_tripdata_2025-01.parquet`.
+
+As corridas inválidas ficam no arquivo com `is_valid_trip = false`. O indicador `is_duration_anomaly` sinaliza durações acima de seis horas separadamente.
 
 ## Como parar o ambiente
 

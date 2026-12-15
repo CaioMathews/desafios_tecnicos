@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from airflow.sdk import dag, task
 
-from baixar_bronze import baixar_yellow_taxi
+from bronze.baixar import baixar_yellow_taxi
 
 
 @dag(

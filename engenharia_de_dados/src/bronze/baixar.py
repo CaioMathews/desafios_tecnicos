@@ -7,7 +7,7 @@ from urllib.request import urlopen
 
 NOME_ARQUIVO = "yellow_tripdata_2025-01.parquet"
 URL_ARQUIVO = (f"https://d37ci6vzurychx.cloudfront.net/trip-data/{NOME_ARQUIVO}")
-PASTA_BRONZE = Path(__file__).resolve().parents[1] / "data" / "bronze"
+PASTA_BRONZE = Path(__file__).resolve().parents[2] / "data" / "bronze"
 
 logger = logging.getLogger(__name__)
 

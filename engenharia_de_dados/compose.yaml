@@ -38,6 +38,7 @@ services:
     volumes:
       - airflow_data:/opt/airflow
       - ./dags:/opt/projeto/dags:ro
+      - ./notebooks:/opt/projeto/notebooks:ro
       - ./src:/opt/projeto/src:ro
       - ./sql:/opt/projeto/sql:ro
       - ./tests:/opt/projeto/tests:ro
