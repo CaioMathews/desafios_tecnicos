@@ -40,10 +40,20 @@ A DAG baixa os dados de Yellow Taxi de janeiro de 2025 e salva o arquivo origina
 | --- | --- |
 | `dags/` | DAGs do Airflow. |
 | `src/` | Código Python de extração, tratamento e carga. |
-| `sql/` | Scripts de inicialização do banco e consultas analíticas. O banco cria os schemas `silver` e `gold` no primeiro uso do volume. |
+| `sql/` | Scripts de inicialização do banco e consultas analíticas. No primeiro uso do volume, o PostgreSQL cria os schemas `silver` e `gold` e carrega `silver.ref_payment_type`. |
 | `tests/` | Testes das regras do pipeline. |
 | `data/bronze/` | Arquivo Parquet original. |
 | `data/silver/` | Arquivos tratados. |
+
+## Como aplicar a referência de pagamentos em um banco existente
+
+Se o volume do PostgreSQL já existia antes da inclusão da tabela, execute em `engenharia_de_dados`:
+
+```powershell
+Get-Content -Raw sql/02_ref_payment_type.sql | docker compose exec -T postgres psql -U taxi -d taxi -v ON_ERROR_STOP=1
+```
+
+O script pode ser reaplicado. Cada tipo de pagamento é identificado pelo código `payment_type`.
 
 ## Como parar o ambiente
 
