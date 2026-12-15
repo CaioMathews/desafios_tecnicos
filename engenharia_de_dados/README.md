@@ -24,6 +24,16 @@ O PostgreSQL aceita conexões locais em `127.0.0.1:15432`. O banco e o usuário 
 
 No PowerShell, defina uma variável antes de subir os serviços, por exemplo `$env:AIRFLOW_PORT = "8081"`.
 
+## Como baixar os dados para a camada Bronze
+
+Na interface do Airflow, abra a DAG `baixar_corridas_bronze` e clique em **Trigger DAG**. Você também pode dispará-la pelo terminal, de dentro de `engenharia_de_dados`.
+
+```powershell
+docker compose exec airflow airflow dags trigger baixar_corridas_bronze
+```
+
+A DAG baixa os dados de Yellow Taxi de janeiro de 2025 e salva o arquivo original em `data/bronze/yellow_tripdata_2025-01.parquet`. O download passa por um arquivo temporário, que só é movido para o destino após a verificação do tamanho informado pelo servidor, quando disponível, e da assinatura Parquet. Execuções seguintes reaproveitam o arquivo se ele já estiver na Bronze com a assinatura esperada. [Fonte dos dados na NYC TLC](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page#2025)
+
 ## Estrutura
 
 | Caminho | Finalidade |
