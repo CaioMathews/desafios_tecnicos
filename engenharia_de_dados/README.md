@@ -98,6 +98,10 @@ O dbt cria a view `gold.vw_daily_taxi_metrics` usando [o modelo SQL](dbt/models/
 docker compose exec -T postgres psql -U taxi -d taxi -c "SELECT * FROM gold.vw_daily_taxi_metrics ORDER BY pickup_date LIMIT 5;"
 ```
 
+## Como consultar a quantidade de corridas por tipo de pagamento
+
+No pgAdmin, abra o **Query Tool** do banco `taxi` e execute o conteúdo de [sql/04_corridas_por_tipo_pagamento.sql](sql/04_corridas_por_tipo_pagamento.sql). A consulta conta todas as corridas da Silver. Os códigos ausentes na tabela de pagamentos aparecem como `Sem referência`.
+
 ## Como parar o ambiente
 
 ```powershell
