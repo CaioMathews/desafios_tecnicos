@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: silver
+    schema: silver
+    tables:
+      - name: yellow_taxi_trips
+      - name: ref_payment_type

@@ -1,0 +1,10 @@
+name: taxi_gold
+version: "1.0.0"
+config-version: 2
+profile: taxi_gold
+
+model-paths: ["models"]
+
+models:
+  taxi_gold:
+    +materialized: view

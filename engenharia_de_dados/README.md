@@ -2,6 +2,8 @@
 
 O ambiente local usa PostgreSQL para armazenar os dados, psycopg para conectar o Python ao banco, PySpark para tratar os arquivos Parquet e Airflow para orquestrar o pipeline. O Airflow roda em modo standalone e o Spark executa localmente no mesmo contêiner.
 
+O `requirements.txt` reúne as dependências Python usadas no contêiner do Airflow, incluindo as do notebook. O dbt já vem na imagem do serviço `dbt` no Docker Compose.
+
 ## Como subir o ambiente
 
 Com o Docker Desktop aberto, execute os comandos abaixo a partir da raiz do repositório.
@@ -42,6 +44,7 @@ A DAG baixa os dados de Yellow Taxi de janeiro de 2025 e salva o arquivo origina
 | `notebooks/` | Notebooks de execução e conferência das etapas do pipeline. |
 | `src/bronze/` | Download dos dados brutos. |
 | `src/silver/` | Tratamento e validação dos dados da Silver. |
+| `dbt/` | Configuração e modelo SQL da camada Gold. |
 | `sql/` | Scripts de inicialização do banco e consultas analíticas. No primeiro uso do volume, o PostgreSQL cria os schemas `silver` e `gold` e carrega `silver.ref_payment_type`. |
 | `tests/` | Testes das regras do pipeline. |
 | `data/bronze/` | Arquivo Parquet original. |
@@ -80,6 +83,20 @@ docker compose exec -T airflow python -m silver.carregar
 ```
 
 O PyArrow lê o Parquet em lotes e o psycopg envia as linhas ao PostgreSQL com `COPY`. A carga substitui o conteúdo de `silver.yellow_taxi_trips` pelo arquivo tratado e só confirma a transação depois de conferir a contagem. O Docker Compose também cria a tabela ao inicializar um volume novo do PostgreSQL.
+
+## Como criar a view da Gold com dbt
+
+Com os dados da Silver carregados, execute a partir de `engenharia_de_dados`:
+
+```powershell
+docker compose run --rm -T dbt run
+```
+
+O dbt cria a view `gold.vw_daily_taxi_metrics` usando [o modelo SQL](dbt/models/vw_daily_taxi_metrics.sql). A contagem e a distância média consideram todas as corridas válidas. A soma e o ticket médio consideram as corridas válidas com pagamento válido. Em um dia sem pagamentos válidos, a soma fica em zero e o ticket médio fica `NULL`.
+
+```powershell
+docker compose exec -T postgres psql -U taxi -d taxi -c "SELECT * FROM gold.vw_daily_taxi_metrics ORDER BY pickup_date LIMIT 5;"
+```
 
 ## Como parar o ambiente
 

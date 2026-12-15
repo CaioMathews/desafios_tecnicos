@@ -45,6 +45,21 @@ services:
       - ./tests:/opt/projeto/tests:ro
       - ./data:/opt/projeto/data
 
+  dbt:
+    image: ghcr.io/dbt-labs/dbt-postgres:1.9.0
+    profiles: [gold]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DBT_ENV_SECRET_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-taxi_local}
+      DBT_PROFILES_DIR: /usr/app
+      DBT_LOG_PATH: /tmp/dbt-logs
+      DBT_TARGET_PATH: /tmp/dbt-target
+    working_dir: /usr/app
+    volumes:
+      - ./dbt:/usr/app:ro
+
 volumes:
   postgres_data:
   airflow_data:
