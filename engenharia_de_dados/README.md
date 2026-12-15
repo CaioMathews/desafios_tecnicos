@@ -70,6 +70,17 @@ O [notebook](notebooks/05_tratar_silver.ipynb) permite acompanhar a inspeção d
 
 As corridas inválidas ficam no arquivo com `is_valid_trip = false`. O indicador `is_duration_anomaly` sinaliza durações acima de seis horas separadamente.
 
+## Como carregar a Silver no PostgreSQL
+
+Com o Parquet da Silver disponível, execute a partir de `engenharia_de_dados`:
+
+```powershell
+Get-Content -Raw sql/03_yellow_taxi_trips.sql | docker compose exec -T postgres psql -U taxi -d taxi -v ON_ERROR_STOP=1
+docker compose exec -T airflow python -m silver.carregar
+```
+
+O PyArrow lê o Parquet em lotes e o psycopg envia as linhas ao PostgreSQL com `COPY`. A carga substitui o conteúdo de `silver.yellow_taxi_trips` pelo arquivo tratado e só confirma a transação depois de conferir a contagem. O Docker Compose também cria a tabela ao inicializar um volume novo do PostgreSQL.
+
 ## Como parar o ambiente
 
 ```powershell

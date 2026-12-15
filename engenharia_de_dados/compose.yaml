@@ -11,6 +11,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./sql/01_schemas.sql:/docker-entrypoint-initdb.d/01_schemas.sql:ro
       - ./sql/02_ref_payment_type.sql:/docker-entrypoint-initdb.d/02_ref_payment_type.sql:ro
+      - ./sql/03_yellow_taxi_trips.sql:/docker-entrypoint-initdb.d/03_yellow_taxi_trips.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
