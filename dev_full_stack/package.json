@@ -1,0 +1,9 @@
+{
+  "name": "desafio-full-stack",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "dependencies": {
+    "react": "19.1.1"
+  }
+}
