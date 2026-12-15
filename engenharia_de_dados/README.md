@@ -2,7 +2,7 @@
 
 O ambiente local usa PostgreSQL para armazenar os dados, psycopg para conectar o Python ao banco, PySpark para tratar os arquivos Parquet e Airflow para orquestrar o pipeline. O Airflow roda em modo standalone e o Spark executa localmente no mesmo contêiner.
 
-O `requirements.txt` reúne as dependências Python usadas no contêiner do Airflow, incluindo as do notebook. O dbt já vem na imagem do serviço `dbt` no Docker Compose.
+O `requirements.txt` reúne as dependências Python do Airflow e do notebook. O Dockerfile instala o dbt em um ambiente virtual dentro do mesmo contêiner, pois ele e o Airflow usam versões diferentes de `protobuf`.
 
 ## Como subir o ambiente
 
@@ -24,7 +24,17 @@ O PostgreSQL aceita conexões locais em `127.0.0.1:15432`. O banco e o usuário 
 | `POSTGRES_PORT` | `15432` | Porta local do PostgreSQL. |
 | `POSTGRES_PASSWORD` | `taxi_local` | Senha do usuário `taxi`. Defina antes da primeira inicialização do banco. |
 
-No PowerShell, defina uma variável antes de subir os serviços, por exemplo `$env:AIRFLOW_PORT = "8081"`.
+Se a porta `8080` estiver em uso, defina `$env:AIRFLOW_PORT = "18080"` no PowerShell antes de subir os serviços e abra [localhost:18080](http://localhost:18080).
+
+## Como executar o pipeline completo
+
+Depois de subir o ambiente, abra a DAG `pipeline_yellow_taxi` no Airflow e clique em **Trigger DAG**. Você também pode rodar o comando abaixo em `engenharia_de_dados`.
+
+```powershell
+docker compose exec airflow airflow dags trigger pipeline_yellow_taxi
+```
+
+A DAG executa `baixar_bronze`, `tratar_silver`, `carregar_silver` e `criar_gold` nessa ordem. Na aba **Grid**, confira se as quatro tarefas terminaram com sucesso. O resultado pode ser consultado em `gold.vw_daily_taxi_metrics`.
 
 ## Como baixar os dados para a camada Bronze
 
@@ -89,7 +99,7 @@ O PyArrow lê o Parquet em lotes e o psycopg envia as linhas ao PostgreSQL com `
 Com os dados da Silver carregados, execute a partir de `engenharia_de_dados`:
 
 ```powershell
-docker compose run --rm -T dbt run
+docker compose exec -T airflow dbt run
 ```
 
 O dbt cria a view `gold.vw_daily_taxi_metrics` usando [o modelo SQL](dbt/models/vw_daily_taxi_metrics.sql). A contagem e a distância média consideram todas as corridas válidas. A soma e o ticket médio consideram as corridas válidas com pagamento válido. Em um dia sem pagamentos válidos, a soma fica em zero e o ticket médio fica `NULL`.
