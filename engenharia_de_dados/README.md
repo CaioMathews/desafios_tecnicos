@@ -34,7 +34,9 @@ Depois de subir o ambiente, abra a DAG `pipeline_yellow_taxi` no Airflow e cliqu
 docker compose exec airflow airflow dags trigger pipeline_yellow_taxi
 ```
 
-A DAG executa `baixar_bronze`, `tratar_silver`, `carregar_silver` e `criar_gold` nessa ordem. Na aba **Grid**, confira se as quatro tarefas terminaram com sucesso. O resultado pode ser consultado em `gold.vw_daily_taxi_metrics`.
+A DAG executa `baixar_bronze`, `tratar_silver`, `carregar_silver` e `criar_gold` nessa ordem. Ela processa janeiro e fevereiro de 2025 na mesma execução. Para cada mês, reaproveita o Parquet original se ele já estiver na Bronze e gera um Parquet separado na Silver. A carga substitui o conteúdo da tabela pelos dois arquivos em uma única transação.
+
+Na aba **Grid**, confira se as quatro tarefas terminaram com sucesso. O log de `carregar_silver` informa a contagem por arquivo. Os indicadores dos dois meses ficam disponíveis em `gold.vw_daily_taxi_metrics`.
 
 ## Como baixar os dados para a camada Bronze
 
@@ -93,6 +95,12 @@ docker compose exec -T airflow python -m silver.carregar
 ```
 
 O PyArrow lê o Parquet em lotes e o psycopg envia as linhas ao PostgreSQL com `COPY`. A carga substitui o conteúdo de `silver.yellow_taxi_trips` pelo arquivo tratado e só confirma a transação depois de conferir a contagem. O Docker Compose também cria a tabela ao inicializar um volume novo do PostgreSQL.
+
+O comando sem argumentos carrega o Parquet de janeiro. Para carregar ambos os meses manualmente, informe os dois caminhos na mesma chamada, como faz a DAG.
+
+```powershell
+docker compose exec -T airflow python -m silver.carregar data/silver/yellow_tripdata_2025-01.parquet data/silver/yellow_tripdata_2025-02.parquet
+```
 
 ## Como criar a view da Gold com dbt
 

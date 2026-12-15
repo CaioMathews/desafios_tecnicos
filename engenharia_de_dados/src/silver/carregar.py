@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import psycopg
@@ -36,7 +37,44 @@ COLUNAS = (
 )
 
 
-def carregar_corridas(caminho: Path = CAMINHO_SILVER) -> int:
+def copiar_parquet(cursor, comando, caminho: Path, colunas_parquet: list[str]) -> int:
+
+    with caminho.open("rb") as arquivo:
+        parquet = ParquetFile(arquivo)
+        total_esperado = parquet.metadata.num_rows
+
+        if total_esperado == 0:
+            raise ValueError(f"O Parquet {caminho.name} está vazio.")
+
+        faltantes = set(colunas_parquet).difference(parquet.schema_arrow.names)
+
+        if faltantes:
+            raise ValueError(f"Colunas ausentes em {caminho.name}: {sorted(faltantes)}")
+
+        with cursor.copy(comando) as copia:
+
+            for lote in parquet.iter_batches(batch_size=TAMANHO_LOTE, columns=colunas_parquet):
+                dados_lote = lote.to_pydict()
+                valores_por_coluna = []
+
+                for nome in colunas_parquet:
+                    valores_por_coluna.append(dados_lote[nome])
+
+                for linha in zip(*valores_por_coluna, strict=True):
+                    copia.write_row(linha)
+
+    total_copiado = cursor.rowcount
+
+    if total_copiado != total_esperado:
+        raise RuntimeError(f"Carga incompleta em {caminho.name}: {total_copiado} de {total_esperado} corridas.")
+
+    return total_copiado
+
+
+def carregar_corridas(caminhos: list[Path]) -> int:
+    if not caminhos:
+        raise ValueError("Informe ao menos um Parquet da Silver.")
+
     colunas_parquet = []
     colunas_postgres = []
 
@@ -48,42 +86,33 @@ def carregar_corridas(caminho: Path = CAMINHO_SILVER) -> int:
         sql.SQL(", ").join(colunas_postgres)
     )
 
-    with caminho.open("rb") as arquivo, psycopg.connect() as conexao:
-        parquet = ParquetFile(arquivo)
-        total_esperado = parquet.metadata.num_rows
+    with psycopg.connect() as conexao, conexao.cursor() as cursor:
+        # Os arquivos são carregados juntos e a tabela é limpa uma única vez.
+        cursor.execute("TRUNCATE silver.yellow_taxi_trips")
+        total_esperado = 0
 
-        if total_esperado == 0:
-            raise ValueError("O Parquet da Silver está vazio.")
+        for caminho in caminhos:
+            total_copiado = copiar_parquet(cursor, comando, caminho, colunas_parquet)
+            total_esperado += total_copiado
 
-        faltantes = set(colunas_parquet).difference(parquet.schema_arrow.names)
+            print(f"{caminho.name}: {total_copiado} corridas copiadas.", flush=True)
 
-        if faltantes:
-            raise ValueError(f"Colunas ausentes no Parquet: {sorted(faltantes)}")
+        cursor.execute("SELECT COUNT(*) FROM silver.yellow_taxi_trips")
+        total_carregado, = cursor.fetchone()
 
-        with conexao.cursor() as cursor:
-            # A substituição e a conferência fazem parte da mesma transação.
-            cursor.execute("TRUNCATE silver.yellow_taxi_trips")
-
-            with cursor.copy(comando) as copia:
-
-                for lote in parquet.iter_batches(batch_size=TAMANHO_LOTE, columns=colunas_parquet):
-                    dados_lote = lote.to_pydict()
-                    valores_por_coluna = []
-
-                    for nome in colunas_parquet:
-                        valores_por_coluna.append(dados_lote[nome])
-
-                    for linha in zip(*valores_por_coluna, strict=True):
-                        copia.write_row(linha)
-
-            cursor.execute("SELECT COUNT(*) FROM silver.yellow_taxi_trips")
-            total_carregado, = cursor.fetchone()
-
-            if total_carregado != total_esperado:
-                raise RuntimeError(f"Carga incompleta: {total_carregado} de {total_esperado} corridas.")
+        if total_carregado != total_esperado:
+            raise RuntimeError(f"Carga incompleta: {total_carregado} de {total_esperado} corridas.")
 
     return total_carregado
 
 
-total = carregar_corridas()
+caminhos = []
+
+for argumento in sys.argv[1:]:
+    caminhos.append(Path(argumento))
+
+if not caminhos:
+    caminhos.append(CAMINHO_SILVER)
+
+total = carregar_corridas(caminhos)
 print(f"{total} corridas carregadas em silver.yellow_taxi_trips.")

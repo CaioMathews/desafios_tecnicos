@@ -5,8 +5,10 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
 
-NOME_ARQUIVO = "yellow_tripdata_2025-01.parquet"
-URL_ARQUIVO = (f"https://d37ci6vzurychx.cloudfront.net/trip-data/{NOME_ARQUIVO}")
+MES_PADRAO = "2025-01"
+MODELO_NOME_ARQUIVO = "yellow_tripdata_{mes}.parquet"
+NOME_ARQUIVO = MODELO_NOME_ARQUIVO.format(mes=MES_PADRAO)
+URL_DADOS = "https://d37ci6vzurychx.cloudfront.net/trip-data"
 PASTA_BRONZE = Path(__file__).resolve().parents[2] / "data" / "bronze"
 
 logger = logging.getLogger(__name__)
@@ -25,9 +27,10 @@ def tem_assinatura_parquet(caminho: Path) -> bool:
     return inicio == fim == b"PAR1"
 
 
-def baixar_yellow_taxi() -> Path:
+def baixar_yellow_taxi(mes: str = MES_PADRAO) -> Path:
 
-    destino = PASTA_BRONZE / NOME_ARQUIVO
+    nome_arquivo = MODELO_NOME_ARQUIVO.format(mes=mes)
+    destino = PASTA_BRONZE / nome_arquivo
 
     if tem_assinatura_parquet(destino):
         logger.info("Arquivo já disponível na camada Bronze: %s", destino)
@@ -37,9 +40,10 @@ def baixar_yellow_taxi() -> Path:
 
     with TemporaryDirectory(dir=PASTA_BRONZE) as pasta_temporaria:
 
-        temporario = Path(pasta_temporaria) / NOME_ARQUIVO
+        temporario = Path(pasta_temporaria) / nome_arquivo
+        url_arquivo = f"{URL_DADOS}/{nome_arquivo}"
 
-        with urlopen(URL_ARQUIVO, timeout=60) as resposta:
+        with urlopen(url_arquivo, timeout=60) as resposta:
 
             if resposta.status != 200:
                 raise OSError(f"Resposta inesperada da TLC: HTTP {resposta.status}")
