@@ -1,6 +1,21 @@
 # Desafio de engenharia de dados
 
-O ambiente local usa PostgreSQL para armazenar os dados, psycopg para conectar o Python ao banco, PySpark para tratar os arquivos Parquet e Airflow para orquestrar o pipeline. O Airflow roda em modo standalone e o Spark executa localmente no mesmo contêiner.
+O desafio da Urban Mobility Analytics é transformar os registros públicos de corridas de táxi de Nova York em indicadores diários. A base obrigatória é a de janeiro de 2025. A execução completa também processa fevereiro de 2025 para demonstrar o reaproveitamento de arquivos entre execuções. [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page#2025)
+
+O fluxo segue a arquitetura medalhão **Bronze → Silver → Gold**. A Bronze guarda os Parquets originais. A Silver trata os dados e carrega as corridas no PostgreSQL. A Gold publica os indicadores diários em uma view.
+
+## Por que escolhi essas ferramentas
+
+| Ferramenta | Motivo da escolha |
+| --- | --- |
+| Python | Tem amplo suporte da comunidade e um ecossistema de bibliotecas e ferramentas para trabalhar com dados, como PySpark, PyArrow e psycopg. A biblioteca padrão também permite baixar e conferir o Parquet em blocos com a mesma função para cada mês. |
+| PySpark | Permite aplicar as regras a milhões de linhas usando operações de DataFrame. O Spark roda localmente no contêiner e escreve o resultado em Parquet. |
+| Notebook | Mostra amostras, contagens e verificações da Silver ao longo do tratamento. A DAG usa as mesmas funções Python demonstradas no notebook. |
+| PostgreSQL | Armazena as corridas e a referência de pagamentos em tabelas, onde posso cruzar os dados e calcular os indicadores com SQL. |
+| PyArrow e psycopg | O PyArrow lê os Parquets em lotes para limitar o uso de memória. O psycopg envia os lotes ao PostgreSQL com `COPY` e mantém a carga dos dois meses dentro de uma transação. |
+| Docker Compose | Reúne o banco e o Airflow com suas dependências para reproduzir o ambiente com os mesmos comandos. Os volumes preservam os dados e o histórico de execuções. |
+| Airflow | Executa as tarefas na ordem certa, mantém os logs de cada uma e só inicia a Gold após a carga da Silver terminar com sucesso. |
+| dbt | Mantém a consulta dos indicadores em um modelo SQL versionado e cria a view Gold no PostgreSQL a partir das duas tabelas da Silver. |
 
 O `requirements.txt` reúne as dependências Python do Airflow e do notebook. O Dockerfile instala o dbt em um ambiente virtual dentro do mesmo contêiner, pois ele e o Airflow usam versões diferentes de `protobuf`.
 
@@ -34,7 +49,7 @@ Depois de subir o ambiente, abra a DAG `pipeline_yellow_taxi` no Airflow e cliqu
 docker compose exec airflow airflow dags trigger pipeline_yellow_taxi
 ```
 
-A DAG executa `baixar_bronze`, `tratar_silver`, `carregar_silver` e `criar_gold` nessa ordem. Ela processa janeiro e fevereiro de 2025 na mesma execução. Para cada mês, reaproveita o Parquet original se ele já estiver na Bronze e gera um Parquet separado na Silver. A carga substitui o conteúdo da tabela pelos dois arquivos em uma única transação.
+A DAG executa `baixar_bronze`, `tratar_silver`, `carregar_silver` e `criar_gold` nessa ordem. Ela processa janeiro e fevereiro de 2025 na mesma execução. Para cada mês, reaproveita o Parquet original se ele já estiver na Bronze e gera um Parquet separado na Silver. A carga esvazia a tabela de corridas com `TRUNCATE` e importa os dois arquivos com `COPY` em uma única transação.
 
 Na aba **Grid**, confira se as quatro tarefas terminaram com sucesso. O log de `carregar_silver` informa a contagem por arquivo. Os indicadores dos dois meses ficam disponíveis em `gold.vw_daily_taxi_metrics`.
 
@@ -52,15 +67,17 @@ A DAG baixa os dados de Yellow Taxi de janeiro de 2025 e salva o arquivo origina
 
 | Caminho | Finalidade |
 | --- | --- |
-| `dags/` | DAGs do Airflow. |
-| `notebooks/` | Notebooks de execução e conferência das etapas do pipeline. |
-| `src/bronze/` | Download dos dados brutos. |
-| `src/silver/` | Tratamento e validação dos dados da Silver. |
-| `dbt/` | Configuração e modelo SQL da camada Gold. |
-| `sql/` | Scripts de inicialização do banco e consultas analíticas. No primeiro uso do volume, o PostgreSQL cria os schemas `silver` e `gold` e carrega `silver.ref_payment_type`. |
-| `tests/` | Testes das regras do pipeline. |
-| `data/bronze/` | Arquivo Parquet original. |
-| `data/silver/` | Arquivos tratados. |
+| `dags/` | [Pipeline completo](dags/pipeline_yellow_taxi.py) e [download avulso de janeiro](dags/baixar_corridas_bronze.py). |
+| `notebooks/` | [Inspeção e tratamento da Silver passo a passo](notebooks/05_tratar_silver.ipynb). |
+| `src/bronze/` | [Download e reaproveitamento dos Parquets originais](src/bronze/baixar.py). |
+| `src/silver/` | [Tratamento com PySpark](src/silver/tratar.py) e [carga no PostgreSQL](src/silver/carregar.py). |
+| `dbt/` | Configuração e [modelo SQL dos indicadores Gold](dbt/models/vw_daily_taxi_metrics.sql). |
+| `sql/` | Criação dos schemas, das tabelas da Silver e consulta por tipo de pagamento. |
+| `tests/` | [Testes das regras da Silver](tests/validar_silver.py). |
+| `data/bronze/` | Parquet original de cada mês. |
+| `data/silver/` | Parquet tratado de cada mês. |
+
+Na primeira inicialização do volume, o PostgreSQL executa os scripts `01`, `02` e `03` de `sql/`. Eles criam os schemas `silver` e `gold`, cadastram os tipos de pagamento e criam a tabela `silver.yellow_taxi_trips`. Os arquivos baixados e gerados em `data/` ficam na máquina que executa o pipeline.
 
 ## Como aplicar a referência de pagamentos em um banco existente
 
@@ -70,7 +87,16 @@ Se o volume do PostgreSQL já existia antes da inclusão da tabela, execute em `
 Get-Content -Raw sql/02_ref_payment_type.sql | docker compose exec -T postgres psql -U taxi -d taxi -v ON_ERROR_STOP=1
 ```
 
-O script pode ser reaplicado. Cada tipo de pagamento é identificado pelo código `payment_type`.
+O script usa `UPSERT` com `INSERT ... ON CONFLICT (payment_type) DO UPDATE`. Ao reaplicar o script, ele insere os códigos novos e atualiza a descrição e a validade dos códigos já cadastrados.
+
+| Código | Descrição | Pagamento válido |
+| ---: | --- | --- |
+| 1 | Credit card | Sim |
+| 2 | Cash | Sim |
+| 3 | No charge | Não |
+| 4 | Dispute | Não |
+| 5 | Unknown | Não |
+| 6 | Voided trip | Não |
 
 ## Como gerar a camada Silver
 
@@ -83,7 +109,12 @@ docker compose exec -T airflow jupyter execute --timeout=600 notebooks/05_tratar
 
 O [notebook](notebooks/05_tratar_silver.ipynb) permite acompanhar a inspeção da Bronze, a contagem antes e depois da deduplicação, a conferência de cada regra, os testes com casos de borda e a releitura do Parquet final. As tabelas exibidas mostram os resultados da execução. A transformação usa funções em [src/silver/tratar.py](src/silver/tratar.py) e salva `data/silver/yellow_tripdata_2025-01.parquet`.
 
-As corridas inválidas ficam no arquivo com `is_valid_trip = false`. O indicador `is_duration_anomaly` sinaliza durações acima de seis horas separadamente.
+### Regras de tratamento
+
+- Removo as linhas idênticas dentro de cada arquivo mensal.
+- A coluna `pickup_date` guarda a data de embarque. `trip_duration_minutes` guarda a diferença entre desembarque e embarque em minutos.
+- Marco `is_valid_trip = false` quando o desembarque ocorre no mesmo instante ou antes do embarque, a distância é menor ou igual a zero ou o valor total é negativo. Horários ausentes e valores nulos ou `NaN` de distância ou valor total também invalidam a corrida.
+- As corridas inválidas permanecem na Silver para conferência. A coluna `is_duration_anomaly` sinaliza viagens com duração acima de seis horas, independentemente da validade da corrida.
 
 ## Como carregar a Silver no PostgreSQL
 
@@ -110,7 +141,16 @@ Com os dados da Silver carregados, execute a partir de `engenharia_de_dados`:
 docker compose exec -T airflow dbt run
 ```
 
-O dbt cria a view `gold.vw_daily_taxi_metrics` usando [o modelo SQL](dbt/models/vw_daily_taxi_metrics.sql). A contagem e a distância média consideram todas as corridas válidas. A soma e o ticket médio consideram as corridas válidas com pagamento válido. Em um dia sem pagamentos válidos, a soma fica em zero e o ticket médio fica `NULL`.
+O dbt cria a view `gold.vw_daily_taxi_metrics` usando [o modelo SQL](dbt/models/vw_daily_taxi_metrics.sql). A view agrupa os registros por `pickup_date` e calcula quatro indicadores diários.
+
+| Indicador | Como é calculado |
+| --- | --- |
+| `total_trips` | Total de corridas válidas. |
+| `total_paid_amount` | Soma do valor das corridas válidas com pagamento válido. |
+| `average_ticket` | Valor total pago dividido pela quantidade de corridas válidas com pagamento válido. |
+| `average_distance` | Distância média das corridas válidas. |
+
+Em um dia sem pagamentos válidos, o valor total fica em zero e o ticket médio fica `NULL`. Você pode consultar a view pelo terminal ou no pgAdmin, em **Databases → taxi → Schemas → gold → Views → vw_daily_taxi_metrics**.
 
 ```powershell
 docker compose exec -T postgres psql -U taxi -d taxi -c "SELECT * FROM gold.vw_daily_taxi_metrics ORDER BY pickup_date LIMIT 5;"
@@ -118,7 +158,7 @@ docker compose exec -T postgres psql -U taxi -d taxi -c "SELECT * FROM gold.vw_d
 
 ## Como consultar a quantidade de corridas por tipo de pagamento
 
-No pgAdmin, abra o **Query Tool** do banco `taxi` e execute o conteúdo de [sql/04_corridas_por_tipo_pagamento.sql](sql/04_corridas_por_tipo_pagamento.sql). A consulta conta todas as corridas da Silver. Os códigos ausentes na tabela de pagamentos aparecem como `Sem referência`.
+No pgAdmin, abra o **Query Tool** do banco `taxi` e execute o conteúdo de [sql/04_corridas_por_tipo_pagamento.sql](sql/04_corridas_por_tipo_pagamento.sql). O `LEFT JOIN` busca a descrição pelo código de pagamento em `silver.ref_payment_type` e mantém todas as corridas da Silver na contagem. Os códigos sem correspondência aparecem como `Sem referência`.
 
 ## Como testar as regras da Silver
 
@@ -129,6 +169,18 @@ docker compose run --rm -T --no-deps --entrypoint python airflow tests/validar_s
 ```
 
 O [script de testes](tests/validar_silver.py) usa `assert` e corridas de exemplo para conferir a deduplicação, os horários, a distância, o valor da corrida, o limite de seis horas e as colunas calculadas. Os testes rodam em memória e dispensam os Parquets e o PostgreSQL.
+
+## Resultado da execução validada
+
+| Parquet de origem | Corridas carregadas na Silver | Válidas | Inválidas | Anomalias de duração |
+| --- | ---: | ---: | ---: | ---: |
+| Janeiro de 2025 | 3.475.226 | 3.324.463 | 150.763 | 1.203 |
+| Fevereiro de 2025 | 3.577.543 | 3.422.020 | 155.523 | 1.133 |
+| **Total** | **7.052.769** | **6.746.483** | **306.286** | **2.336** |
+
+As quatro tarefas da DAG e os oito testes da Silver passaram. Conferi as contagens de cada Parquet no PostgreSQL e comparei os quatro indicadores da Gold com uma consulta independente. A view retornou 61 datas de embarque, incluindo algumas datas que já vieram fora do mês indicado no nome do arquivo original.
+
+Na execução de validação, janeiro foi reaproveitado e fevereiro foi baixado. Em seguida, confirmei o reaproveitamento dos dois arquivos com o acesso de download bloqueado no teste.
 
 ## Como parar o ambiente
 

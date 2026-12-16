@@ -192,9 +192,15 @@ GROUP BY equipes.id
 ORDER BY equipes.id;
 ```
 
-O `WHERE` filtra as linhas depois do `LEFT JOIN`. Na equipe com chamados fechados, todas as linhas falham no filtro. Na equipe sem chamados, `c.status` é `NULL` e a comparação resulta em valor desconhecido, que também é descartado. Com o filtro no `ON`, ambas as equipes são preservadas. `COUNT(chamados.equipe_id)` ignora a linha sem correspondência e retorna zero.
+O objetivo é listar todas as equipes e contar quantos chamados abertos cada uma tem. A condição `chamados.status = 'aberto'` fica no `ON`, então só chamados abertos fazem parte da junção. Quando a equipe fica sem correspondência, o `LEFT JOIN` mantém a equipe e preenche as colunas de `chamados` com `NULL`. Como `COUNT(chamados.equipe_id)` ignora `NULL`, essa equipe aparece com total zero.
 
-No exemplo executável, as equipes 1, 2 e 3 ficam com totais 2, 0 e 0, respectivamente.
+| Equipe | Chamados no exemplo | Total de abertos |
+| --- | --- | ---: |
+| 1 | Dois abertos e um fechado | 2 |
+| 2 | Um fechado | 0 |
+| 3 | Nenhum chamado | 0 |
+
+Se a condição ficasse no `WHERE`, ela seria aplicada depois do `LEFT JOIN`. A linha da equipe 2 seria descartada porque o chamado está fechado. A linha da equipe 3 também seria descartada porque seu `chamados.status` seria `NULL`, e o `WHERE` só mantém as linhas em que a condição é verdadeira.
 
 ### 7. Filtro combinado em React
 
