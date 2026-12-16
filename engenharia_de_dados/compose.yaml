@@ -20,6 +20,7 @@ services:
 
   airflow:
     build: .
+    user: "${AIRFLOW_UID:-50000}:0"
     command: standalone
     depends_on:
       postgres:

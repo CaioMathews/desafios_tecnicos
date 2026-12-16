@@ -29,6 +29,16 @@ docker compose up -d --build
 docker compose ps
 ```
 
+No Linux, prepare a pasta de dados com o seu usuário antes de subir o ambiente. Rode os comandos abaixo na raiz do repositório. [Configuração do usuário do Airflow no Docker](https://airflow.apache.org/docs/apache-airflow/3.1.8/howto/docker-compose/)
+
+```bash
+cd engenharia_de_dados
+mkdir -p data/bronze data/silver
+export AIRFLOW_UID="$(id -u)"
+docker compose up -d --build
+docker compose ps
+```
+
 Abra o Airflow em [localhost:8080](http://localhost:8080). O usuário é `admin`. Na primeira inicialização, localize a senha gerada nos logs com `docker compose logs airflow`. Para recuperar a senha depois, use `docker compose exec airflow cat /opt/airflow/simple_auth_manager_passwords.json.generated`.
 
 O PostgreSQL aceita conexões locais em `127.0.0.1:15432`. O banco e o usuário são `taxi`, com senha de desenvolvimento `taxi_local`. Dentro do Compose, o Airflow se conecta ao serviço `postgres` na porta `5432` pelas variáveis `PG*`.
@@ -38,6 +48,7 @@ O PostgreSQL aceita conexões locais em `127.0.0.1:15432`. O banco e o usuário 
 | `AIRFLOW_PORT` | `8080` | Porta local da interface do Airflow. |
 | `POSTGRES_PORT` | `15432` | Porta local do PostgreSQL. |
 | `POSTGRES_PASSWORD` | `taxi_local` | Senha do usuário `taxi`. Defina antes da primeira inicialização do banco. |
+| `AIRFLOW_UID` | `50000` | Usuário do Airflow no contêiner. No Linux, use o UID de quem criou `data/`. |
 
 Se a porta `8080` estiver em uso, defina `$env:AIRFLOW_PORT = "18080"` no PowerShell antes de subir os serviços e abra [localhost:18080](http://localhost:18080).
 
@@ -68,7 +79,7 @@ A DAG baixa os dados de Yellow Taxi de janeiro de 2025 e salva o arquivo origina
 | Caminho | Finalidade |
 | --- | --- |
 | `dags/` | [Pipeline completo](dags/pipeline_yellow_taxi.py) e [download avulso de janeiro](dags/baixar_corridas_bronze.py). |
-| `notebooks/` | [Inspeção e tratamento da Silver passo a passo](notebooks/05_tratar_silver.ipynb). |
+| `notebooks/` | [Tratamento da Silver passo a passo](notebooks/05_tratar_silver.ipynb) e [visualização dos dados da Bronze, Silver e Gold](notebooks/10_analisar_camadas.ipynb). |
 | `src/bronze/` | [Download e reaproveitamento dos Parquets originais](src/bronze/baixar.py). |
 | `src/silver/` | [Tratamento com PySpark](src/silver/tratar.py) e [carga no PostgreSQL](src/silver/carregar.py). |
 | `dbt/` | Configuração e [modelo SQL dos indicadores Gold](dbt/models/vw_daily_taxi_metrics.sql). |
@@ -160,12 +171,22 @@ docker compose exec -T postgres psql -U taxi -d taxi -c "SELECT * FROM gold.vw_d
 
 No pgAdmin, abra o **Query Tool** do banco `taxi` e execute o conteúdo de [sql/04_corridas_por_tipo_pagamento.sql](sql/04_corridas_por_tipo_pagamento.sql). O `LEFT JOIN` busca a descrição pelo código de pagamento em `silver.ref_payment_type` e mantém todas as corridas da Silver na contagem. Os códigos sem correspondência aparecem como `Sem referência`.
 
-## Como testar as regras da Silver
+## Visualização dos dados
 
-Execute a partir de `engenharia_de_dados`:
+Criei o [notebook de análise](notebooks/10_analisar_camadas.ipynb) para facilitar a visualização e o entendimento dos dados de janeiro e fevereiro. Os gráficos permitem comparar quantas corridas chegaram na Bronze, quantas foram marcadas como válidas ou inválidas na Silver e como se distribuem os tipos de pagamento. Na Gold, cada um dos quatro indicadores tem seu próprio gráfico.
+
+As células têm resultados salvos para consulta. Para recalcular com os dados locais, execute a DAG completa e, a partir de `engenharia_de_dados`, rode:
 
 ```powershell
-docker compose run --rm -T --no-deps --entrypoint python airflow tests/validar_silver.py
+docker compose exec -T airflow jupyter execute --timeout=600 notebooks/10_analisar_camadas.ipynb
+```
+
+## Como testar as regras da Silver
+
+Com o Airflow em execução, rode este comando a partir de `engenharia_de_dados`:
+
+```powershell
+docker compose exec -T airflow python tests/validar_silver.py
 ```
 
 O [script de testes](tests/validar_silver.py) usa `assert` e corridas de exemplo para conferir a deduplicação, os horários, a distância, o valor da corrida, o limite de seis horas e as colunas calculadas. Os testes rodam em memória e dispensam os Parquets e o PostgreSQL.

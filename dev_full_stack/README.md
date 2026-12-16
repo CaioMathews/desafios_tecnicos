@@ -6,13 +6,13 @@ As 20 soluções estão em [questoes](questoes/). A seção [Respostas da prova]
 
 ### Como executar os exemplos
 
-Execute os comandos a partir da raiz do projeto.
+Na raiz do repositório, entre na pasta `dev_full_stack` com `cd dev_full_stack` antes de executar os exemplos.
 
 | Questões | Comando |
 | --- | --- |
 | 1 a 4, 10 a 14 e 20 | Use Python 3.10 ou superior. Execute, por exemplo, `python questoes/Q1.py`. A saída é `[2, 9, 7, 5]`. Troque o nome do arquivo para executar outra questão. |
 | 5, 6, 15 e 16 | Execute, por exemplo, `psql -v ON_ERROR_STOP=1 -d postgres -f questoes/Q5.sql`. Troque o arquivo para rodar outra consulta. Os dados do exemplo são carregados em tabelas temporárias. |
-| 7, 8, 17 e 18 | Importe o componente da questão em uma aplicação React com suporte a JSX. |
+| 7, 8, 17 e 18 | Em uma aplicação React com suporte a JSX, importe e renderize `ExemploQ7`, `ExemploQ8`, `ExemploQ17` ou `ExemploQ18` do arquivo correspondente. |
 | 9 e 19 | Use uma versão recente do Node.js 24. Execute `node questoes/Q9.js` ou `node questoes/Q19.js` para ver a requisição e o resultado no terminal. |
 
 A questão 9 simula as respostas da API. As questões 19 e 20 iniciam servidores locais de demonstração e os encerram quando terminam. A parte em Python usa apenas a biblioteca padrão.
@@ -314,6 +314,8 @@ export async function criarChamado(
 
 A requisição envia `title`, mas a API espera `titulo`. Por isso, a API responde com 422 e a mensagem `"Título obrigatório"`. O `fetch` resolve a Promise mesmo quando recebe 422. A mensagem de sucesso deve depender do HTTP 201.
 
+No exemplo executável, o HTTP 422 exibe `"Título obrigatório"`. Com o título `"VPN"`, o HTTP 201 exibe `"Salvo"` e retorna o chamado criado.
+
 ### 10. Casos de teste para reabertura
 
 [Solução — Q10.py](questoes/Q10.py)
@@ -599,6 +601,16 @@ Com o índice 0, o detalhe atual exibe o ID **30** antes da ordenação e o ID *
 
 A tela monta a URL com `situacao`, enquanto a API espera `status`. A correção mínima é fazer a tela enviar `GET /chamados?status=aberto` quando a opção estiver marcada.
 
+```javascript
+const url = new URL("/chamados", origem);
+
+if (somenteAbertos) {
+  url.searchParams.set("status", "aberto");
+}
+
+const resposta = await fetch(url);
+```
+
 **Teste de integração**
 
 1. Prepare a API de teste com o chamado 1 aberto e o chamado 2 fechado.
@@ -606,6 +618,8 @@ A tela monta a URL com `situacao`, enquanto a API espera `status`. A correção 
 3. Verifique que o GET emitido contém `status=aberto`, que a API responde com 200 e que a tela exibe somente o chamado 1.
 
 Com o código defeituoso, a chave recebida é `situacao` e ambos os chamados aparecem.
+
+O exemplo executável chama `buscarChamados` contra um servidor HTTP local e verifica a URL recebida e os chamados retornados.
 
 ### 20. Edição rejeitada pelo servidor
 

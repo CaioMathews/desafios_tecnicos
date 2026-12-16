@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 
@@ -19,10 +20,13 @@ export async function buscarChamados(somenteAbertos, origem) {
   return resposta.json();
 }
 
+let caminhoRecebido;
+
 const servidor = createServer((requisicao, resposta) => {
   // Retorna a amostra do enunciado conforme o parâmetro recebido.
 
-  const url = new URL(requisicao.url, "http://127.0.0.1");
+  caminhoRecebido = requisicao.url;
+  const url = new URL(caminhoRecebido, "http://127.0.0.1");
   const chamados = [{ id: 1, status: "aberto" }];
 
   if (url.searchParams.get("status") !== "aberto") {
@@ -41,6 +45,10 @@ try {
 
   const origem = `http://127.0.0.1:${servidor.address().port}`;
   const chamadosAbertos = await buscarChamados(true, origem);
+
+  assert.equal(caminhoRecebido, "/chamados?status=aberto");
+  assert.deepEqual(chamadosAbertos, [{ id: 1, status: "aberto" }]);
+
   console.log(chamadosAbertos);
 } finally {
 
