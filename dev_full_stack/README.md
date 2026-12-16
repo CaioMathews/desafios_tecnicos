@@ -1,8 +1,8 @@
-# Prova de desenvolvimento full stack
+# Desafio técnico de desenvolvimento full stack
 
 ## Informações do projeto
 
-As 20 soluções estão em [questoes](questoes/). A seção [Respostas da prova](#respostas-da-prova) explica cada solução e reúne os resultados dos exemplos do enunciado.
+As 20 soluções estão em [questoes](questoes/). A seção [Soluções do desafio](#soluções-do-desafio) explica cada solução e reúne os resultados dos exemplos.
 
 ### Como executar os exemplos
 
@@ -17,7 +17,7 @@ Na raiz do repositório, entre na pasta `dev_full_stack` com `cd dev_full_stack`
 
 A questão 9 simula as respostas da API. As questões 19 e 20 iniciam servidores locais de demonstração e os encerram quando terminam. A parte em Python usa apenas a biblioteca padrão.
 
-## Respostas da prova
+## Soluções do desafio
 
 ### 1. Fila de prioridades
 

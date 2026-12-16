@@ -1,4 +1,4 @@
-# Desafios técnicos de estágio
+# Desafios técnicos
 
 Comecei pelo desafio de Desenvolvimento Full Stack e depois passei para o de Engenharia de Dados. Em cada etapa, organizei o código e documentei como conferir os resultados.
 
