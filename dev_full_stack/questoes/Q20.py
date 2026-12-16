@@ -66,6 +66,26 @@ def verificar_edicao_valida(origem, preparar_chamado):
     assert chamado["titulo"] == "VPN", chamado
 
 
+def verificar_rota_inexistente(origem, preparar_chamado):
+    # Confirma que os dois métodos rejeitam a rota e preservam o chamado.
+
+    preparar_chamado(21, "Rede")
+    rota_inexistente = "/rota-inexistente"
+
+    status_get, _ = enviar_requisicao(origem, "GET", rota_inexistente)
+    assert status_get == 404, f"GET na rota inexistente retornou {status_get}."
+
+    status_patch, _ = enviar_requisicao(
+        origem, "PATCH", rota_inexistente, {"titulo": "VPN"}
+    )
+
+    assert status_patch == 404, f"PATCH na rota inexistente retornou {status_patch}."
+
+    status_leitura, chamado = enviar_requisicao(origem, "GET", "/chamados/21")
+    assert status_leitura == 200, status_leitura
+    assert chamado["titulo"] == "Rede", chamado
+
+
 chamado_de_exemplo = {}
 
 def preparar_chamado(id_chamado, titulo):
@@ -76,7 +96,7 @@ def preparar_chamado(id_chamado, titulo):
 class ApiDeExemplo(BaseHTTPRequestHandler):
 
     def log_message(self, formato, *argumentos):
-        # Deixa no terminal apenas os resultados dos dois cenários.
+        # Deixa no terminal apenas os resultados dos testes.
 
         pass
 
@@ -92,10 +112,18 @@ class ApiDeExemplo(BaseHTTPRequestHandler):
     def do_GET(self):
         # Retorna o estado atual do chamado 21.
 
+        if self.path != "/chamados/21":
+            self.responder_json(404, {"erro": "Rota não encontrada"})
+            return
+
         self.responder_json(200, chamado_de_exemplo)
 
     def do_PATCH(self):
         # Valida o novo título antes de alterar o chamado.
+
+        if self.path != "/chamados/21":
+            self.responder_json(404, {"erro": "Rota não encontrada"})
+            return
 
         tamanho = int(self.headers["Content-Length"])
         dados = json.loads(self.rfile.read(tamanho))
@@ -121,6 +149,10 @@ with HTTPServer(("127.0.0.1", 0), ApiDeExemplo) as servidor:
 
         verificar_edicao_valida(origem, preparar_chamado)
         print(f"HTTP 200. Título após a edição: {chamado_de_exemplo['titulo']}")
+
+        verificar_rota_inexistente(origem, preparar_chamado)
+        print("HTTP 404 para GET e PATCH na rota inexistente.")
+
     finally:
 
         servidor.shutdown()
