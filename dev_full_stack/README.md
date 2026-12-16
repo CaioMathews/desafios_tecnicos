@@ -11,11 +11,47 @@ Na raiz do repositório, entre na pasta `dev_full_stack` com `cd dev_full_stack`
 | Questões | Comando |
 | --- | --- |
 | 1 a 4, 10 a 14 e 20 | Use Python 3.10 ou superior. Execute, por exemplo, `python questoes/Q1.py`. A saída é `[2, 9, 7, 5]`. Troque o nome do arquivo para executar outra questão. |
-| 5, 6, 15 e 16 | Execute, por exemplo, `psql -v ON_ERROR_STOP=1 -d postgres -f questoes/Q5.sql`. Troque o arquivo para rodar outra consulta. Os dados do exemplo são carregados em tabelas temporárias. |
-| 7, 8, 17 e 18 | Em uma aplicação React com suporte a JSX, importe e renderize `ExemploQ7`, `ExemploQ8`, `ExemploQ17` ou `ExemploQ18` do arquivo correspondente. |
+| 5, 6, 15 e 16 | Veja [Como executar as consultas SQL](#como-executar-as-consultas-sql). |
+| 7, 8, 17 e 18 | Veja [Como abrir os exemplos React](#como-abrir-os-exemplos-react). |
 | 9 e 19 | Use uma versão recente do Node.js 24. Execute `node questoes/Q9.js` ou `node questoes/Q19.js` para ver a requisição e o resultado no terminal. |
 
 A questão 9 simula as respostas da API. As questões 19 e 20 iniciam servidores locais de demonstração e os encerram quando terminam. A parte em Python usa apenas a biblioteca padrão.
+
+### Como executar as consultas SQL
+
+Com o cliente `psql` no PATH e um PostgreSQL em execução, rode o comando abaixo na pasta `dev_full_stack`. Ajuste o banco e informe o usuário de conexão com `-U` se necessário.
+
+```bash
+psql -v ON_ERROR_STOP=1 -d postgres -f questoes/Q5.sql
+```
+
+Se estiver usando o [PostgreSQL do Docker Compose](../engenharia_de_dados/README.md#como-subir-o-ambiente), use o `psql` do contêiner. No Git Bash, rode:
+
+```bash
+docker compose -f ../engenharia_de_dados/compose.yaml exec -T postgres psql -U taxi -d taxi -v ON_ERROR_STOP=1 < questoes/Q5.sql
+```
+
+No PowerShell, rode:
+
+```powershell
+Get-Content -Raw questoes/Q5.sql | docker compose -f ../engenharia_de_dados/compose.yaml exec -T postgres psql -U taxi -d taxi -v ON_ERROR_STOP=1
+```
+
+Troque `Q5.sql` por `Q6.sql`, `Q15.sql` ou `Q16.sql` para rodar os outros exemplos. Eles usam tabelas temporárias.
+
+### Como abrir os exemplos React
+
+Em uma aplicação React com suporte a JSX, copie a pasta `questoes/` para dentro de `src/` e use este exemplo em `src/App.jsx`.
+
+```jsx
+import { ExemploQ7 } from "./questoes/Q7.jsx";
+
+export default function App() {
+  return <ExemploQ7 />;
+}
+```
+
+Use `ExemploQ8`, `ExemploQ17` ou `ExemploQ18` e o arquivo correspondente para abrir os outros exemplos.
 
 ## Soluções do desafio
 

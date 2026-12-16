@@ -106,13 +106,18 @@ def carregar_corridas(caminhos: list[Path]) -> int:
     return total_carregado
 
 
-caminhos = []
+def main() -> None:
+    caminhos = []
 
-for argumento in sys.argv[1:]:
-    caminhos.append(Path(argumento))
+    for argumento in sys.argv[1:]:
+        caminhos.append(Path(argumento))
 
-if not caminhos:
-    caminhos.append(CAMINHO_SILVER)
+    if not caminhos:
+        caminhos.append(CAMINHO_SILVER)
 
-total = carregar_corridas(caminhos)
-print(f"{total} corridas carregadas em silver.yellow_taxi_trips.")
+    total = carregar_corridas(caminhos)
+    print(f"{total} corridas carregadas em silver.yellow_taxi_trips.")
+
+
+if __name__ == "__main__":
+    main()

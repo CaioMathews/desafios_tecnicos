@@ -19,4 +19,4 @@ for resposta_bloqueio, resposta_criticidade, horas_em_aberto in casos_do_enuncia
 
     destino = encaminhar(resposta_bloqueio, resposta_criticidade, horas_em_aberto)
 
-    print(f"({resposta_bloqueio}, {resposta_criticidade}, {horas_em_aberto}) → {destino}")
+    print(f"({resposta_bloqueio}, {resposta_criticidade}, {horas_em_aberto}) -> {destino}")

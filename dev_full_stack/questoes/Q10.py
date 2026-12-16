@@ -52,3 +52,5 @@ for caso in CASOS_DE_REABERTURA:
         f"{caso.status}, {caso.dias_desde_encerramento} dias: {resultado} "
         f"(esperado: {caso.resultado_esperado}). Detecta: {caso.defeito_detectado}."
     )
+
+    assert resultado == caso.resultado_esperado, caso.defeito_detectado
